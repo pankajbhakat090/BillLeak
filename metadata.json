@@ -1,0 +1,6 @@
+{
+  "name": "BillLeak",
+  "description": "Upload your business expenses and discover where you are losing money through unnecessary expenses, recurring subscriptions, duplicate transactions, pricing mistakes, and operational inefficiencies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

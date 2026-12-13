@@ -1,0 +1,300 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprint: UserWallet
+    function isValidUserWallet(data) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'displayName',
+        'credits',
+        'totalReportsUnlocked',
+        'totalSavingsDiscovered',
+        'lastOrderId',
+        'lastUnlockedReportId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'credits',
+        'totalReportsUnlocked',
+        'totalSavingsDiscovered',
+        'lastOrderId',
+        'lastUnlockedReportId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+      && data.credits is int && data.credits >= 0 && data.credits <= 10000
+      && data.totalReportsUnlocked is int && data.totalReportsUnlocked >= 0 && data.totalReportsUnlocked <= 10000
+      && (data.totalSavingsDiscovered is int || data.totalSavingsDiscovered is float)
+      && data.totalSavingsDiscovered >= 0 && data.totalSavingsDiscovered <= 1000000000
+      && data.lastOrderId is string && data.lastOrderId.size() <= 128
+      && data.lastUnlockedReportId is string && data.lastUnlockedReportId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: AuditReport
+    function isValidAuditReport(data) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'fileName',
+        'businessName',
+        'currency',
+        'dateRange',
+        'transactionCount',
+        'totalSpend',
+        'estimatedAnnualWaste',
+        'estimatedMonthlyWaste',
+        'findingsCount',
+        'status',
+        'executiveSummary',
+        'categoryBreakdown',
+        'findings',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'fileName',
+        'businessName',
+        'currency',
+        'dateRange',
+        'transactionCount',
+        'totalSpend',
+        'estimatedAnnualWaste',
+        'estimatedMonthlyWaste',
+        'findingsCount',
+        'status',
+        'executiveSummary',
+        'categoryBreakdown',
+        'findings',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+      && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+      && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+      && data.dateRange is string && data.dateRange.size() >= 1 && data.dateRange.size() <= 80
+      && data.transactionCount is int && data.transactionCount >= 1 && data.transactionCount <= 100000
+      && (data.totalSpend is int || data.totalSpend is float) && data.totalSpend >= 0 && data.totalSpend <= 1000000000
+      && (data.estimatedAnnualWaste is int || data.estimatedAnnualWaste is float) && data.estimatedAnnualWaste >= 0 && data.estimatedAnnualWaste <= 1000000000
+      && (data.estimatedMonthlyWaste is int || data.estimatedMonthlyWaste is float) && data.estimatedMonthlyWaste >= 0 && data.estimatedMonthlyWaste <= 1000000000
+      && data.findingsCount is int && data.findingsCount >= 0 && data.findingsCount <= 50
+      && data.status in ['preview', 'unlocked']
+      && data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 2000
+      && data.categoryBreakdown is list && data.categoryBreakdown.size() <= 10
+      && (data.categoryBreakdown.size() == 0 || data.categoryBreakdown[0] is map)
+      && data.findings is list && data.findings.size() <= 30
+      && (data.findings.size() == 0 || data.findings[0] is map)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CreditOrder
+    function isValidCreditPack(planId, creditsAdded, amountUsd) {
+      return (planId == 'starter' && creditsAdded == 1 && amountUsd == 5)
+        || (planId == 'growth' && creditsAdded == 5 && amountUsd == 15)
+        || (planId == 'business' && creditsAdded == 15 && amountUsd == 29)
+        || (planId == 'agency' && creditsAdded == 40 && amountUsd == 59);
+    }
+
+    function isValidCreditOrder(data) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'planId',
+        'planName',
+        'creditsAdded',
+        'amountUsd',
+        'billingEmail',
+        'companyName',
+        'status',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'planId',
+        'planName',
+        'creditsAdded',
+        'amountUsd',
+        'billingEmail',
+        'companyName',
+        'status',
+        'createdAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.planId in ['starter', 'growth', 'business', 'agency']
+      && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 40
+      && data.creditsAdded is int
+      && (data.amountUsd is int || data.amountUsd is float)
+      && isValidCreditPack(data.planId, data.creditsAdded, data.amountUsd)
+      && data.billingEmail is string && data.billingEmail.size() >= 3 && data.billingEmail.size() <= 200
+      && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+      && data.status == 'completed'
+      && data.createdAt is timestamp;
+    }
+
+    // Collection 1: Private user wallets (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWallet(incoming())
+        && incoming().uid == userId
+        && incoming().credits == 0
+        && incoming().totalReportsUnlocked == 0
+        && incoming().totalSavingsDiscovered == 0
+        && incoming().lastOrderId == ''
+        && incoming().lastUnlockedReportId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserWallet(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display name
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+          ||
+          // Action 2: Atomic credit pack purchase (replay-proof via !exists && existsAfter)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'lastOrderId', 'updatedAt'])
+            && isValidId(incoming().lastOrderId)
+            && !exists(/databases/$(database)/documents/creditOrders/$(incoming().lastOrderId))
+            && existsAfter(/databases/$(database)/documents/creditOrders/$(incoming().lastOrderId))
+            && getAfter(/databases/$(database)/documents/creditOrders/$(incoming().lastOrderId)).data.ownerId == request.auth.uid
+            && incoming().credits == existing().credits + getAfter(/databases/$(database)/documents/creditOrders/$(incoming().lastOrderId)).data.creditsAdded
+          )
+          ||
+          // Action 3: Atomic spend of 1 credit to unlock a preview AuditReport
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'credits',
+              'totalReportsUnlocked',
+              'totalSavingsDiscovered',
+              'lastUnlockedReportId',
+              'updatedAt'
+            ])
+            && existing().credits >= 1
+            && incoming().credits == existing().credits - 1
+            && incoming().totalReportsUnlocked == existing().totalReportsUnlocked + 1
+            && incoming().totalSavingsDiscovered >= existing().totalSavingsDiscovered
+            && isValidId(incoming().lastUnlockedReportId)
+            && get(/databases/$(database)/documents/reports/$(incoming().lastUnlockedReportId)).data.ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/reports/$(incoming().lastUnlockedReportId)).data.status == 'preview'
+            && getAfter(/databases/$(database)/documents/reports/$(incoming().lastUnlockedReportId)).data.status == 'unlocked'
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Collection 2: Owner-isolated expense audit reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidAuditReport(incoming())
+        && incoming().id == reportId
+        && incoming().status == 'preview'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      // Action-based update with terminal state lock once unlocked
+      allow update: if isValidId(reportId)
+        && isVerified()
+        && isValidAuditReport(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'preview'
+        && (
+          // Action: Unlock preview report atomically by spending 1 wallet credit
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && incoming().status == 'unlocked'
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastUnlockedReportId == reportId
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.credits - 1
+        );
+
+      allow delete: if isValidId(reportId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 3: Immutable credit order receipts
+    match /creditOrders/{orderId} {
+      allow get: if isValidId(orderId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(orderId)
+        && isVerified()
+        && isValidCreditOrder(incoming())
+        && incoming().id == orderId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastOrderId == orderId;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

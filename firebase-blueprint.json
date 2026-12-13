@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "Private user account profile and credit wallet for unlocking BillLeak expense audit reports.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Verified account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name for the business owner or agency user."
+        },
+        "credits": {
+          "type": "integer",
+          "description": "Available report unlock credits (starts at 0; charge from day one)."
+        },
+        "totalReportsUnlocked": {
+          "type": "integer",
+          "description": "Cumulative count of paid full reports unlocked."
+        },
+        "totalSavingsDiscovered": {
+          "type": "number",
+          "description": "Cumulative annualized waste identified across unlocked reports in USD."
+        },
+        "lastOrderId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Most recent credit order ID used for atomic credit top-up verification."
+        },
+        "lastUnlockedReportId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Most recent report ID unlocked using a credit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest wallet update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "credits",
+        "totalReportsUnlocked",
+        "totalSavingsDiscovered",
+        "lastOrderId",
+        "lastUnlockedReportId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditReport": {
+      "title": "AuditReport",
+      "description": "An analyzed business expense audit report containing preview and full leak findings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique report document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who uploaded and owns this report."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Original uploaded CSV or Excel filename."
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Business or client name associated with the ledger."
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "description": "ISO currency code (e.g. USD)."
+        },
+        "dateRange": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Covered date span of uploaded expense rows."
+        },
+        "transactionCount": {
+          "type": "integer",
+          "description": "Total number of expense rows analyzed."
+        },
+        "totalSpend": {
+          "type": "number",
+          "description": "Total analyzed spend amount."
+        },
+        "estimatedAnnualWaste": {
+          "type": "number",
+          "description": "Estimated annualized recoverable waste."
+        },
+        "estimatedMonthlyWaste": {
+          "type": "number",
+          "description": "Estimated monthly recoverable waste."
+        },
+        "findingsCount": {
+          "type": "integer",
+          "description": "Number of distinct leak findings identified."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["preview", "unlocked"],
+          "description": "Report access state. Created as preview; transitions once to unlocked."
+        },
+        "executiveSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Executive forensic summary of spending leaks."
+        },
+        "categoryBreakdown": {
+          "type": "array",
+          "description": "Leak totals grouped by category (max 10 items)."
+        },
+        "findings": {
+          "type": "array",
+          "description": "Detailed structured leak findings (max 30 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of report creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest report status change."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fileName",
+        "businessName",
+        "currency",
+        "dateRange",
+        "transactionCount",
+        "totalSpend",
+        "estimatedAnnualWaste",
+        "estimatedMonthlyWaste",
+        "findingsCount",
+        "status",
+        "executiveSummary",
+        "categoryBreakdown",
+        "findings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditOrder": {
+      "title": "CreditOrder",
+      "description": "Immutable receipt of a credit pack purchase (Starter, Growth, Business, or Agency).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique credit order identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the purchasing user."
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["starter", "growth", "business", "agency"],
+          "description": "Purchased credit pack tier."
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Human-readable tier name."
+        },
+        "creditsAdded": {
+          "type": "integer",
+          "description": "Exact number of report credits granted (1, 5, 15, or 40)."
+        },
+        "amountUsd": {
+          "type": "number",
+          "description": "Exact USD pack price (5, 15, 29, or 59)."
+        },
+        "billingEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Billing receipt email address."
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Company or entity name on receipt."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Order completion status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of purchase."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "planId",
+        "planName",
+        "creditsAdded",
+        "amountUsd",
+        "billingEmail",
+        "companyName",
+        "status",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "Owner-isolated user profile and report credit wallet."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AuditReport" },
+      "description": "Owner-isolated business expense leak audit reports."
+    },
+    "/creditOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/CreditOrder" },
+      "description": "Immutable credit pack purchase receipts linked atomically to wallet balance updates."
+    }
+  }
+}
